@@ -277,6 +277,12 @@ function sampleColor(img,part){
 function posterPanel(ctx,id){
   const a = art[id], f = FRAMES[id]; if (!a) return false;
   const [px,py,pw,ph] = f.panel, im = a.img, iw = im.naturalWidth, ih = im.naturalHeight, rgb = a.side.join(',');
+  if (f.bg) {                                                 // poster behind the photos and in the gaps (a text-free part of it)
+    let [sx,sy,sw,sh] = [f.bg[0]*iw, f.bg[1]*ih, f.bg[2]*iw, f.bg[3]*ih]; const da = W / py;
+    if (sw/sh > da) { const nw = sh*da; sx += (sw - nw)/2; sw = nw; } else { const nh = sw/da; sy += (sh - nh)/2; sh = nh; }
+    ctx.drawImage(im,sx,sy,sw,sh,0,0,W,py);
+    if (f.header) dawnHeader(ctx,true);
+  }
   let k = ph / ((f.crop.bottom - f.crop.top) * ih);
   if (iw*k < pw && iw*k > pw*.94) k = pw / iw;               // nearly full width: just fill it
   const dw = iw*k, dh = ih*k, dx = px + (pw - dw)/2, dy = py + ph - f.crop.bottom*dh;
@@ -358,13 +364,18 @@ function horn(ctx,cx,cy){
 }
 
 /* ---------- the three frames ---------- */
+// the small line at the top of the navy strip (band = paint a navy band behind it first)
+function dawnHeader(ctx,band){
+  if (band) { ctx.fillStyle = lg(ctx,0,0,0,132,[[0,'#151b38'],[1,'#1b2346']]); ctx.fillRect(0,0,W,132); }
+  const t = plain(ctx,txt.small,300,74,19,'#f1ece2',430);
+  if (t.w) { ctx.fillStyle = 'rgba(231,192,106,.75)'; const a = 300 - t.w/2 - 18, b = 300 + t.w/2 + 18;
+    if (a > 52) ctx.fillRect(40,66,a-40,1.5); if (b < 548) ctx.fillRect(b,66,560-b,1.5); }
+}
 // Navy strip: small line on top, 3 full-width photos with sky between, sunrise valley + reaping bowl at the bottom
 function drawDawn(ctx,R){
   ctx.fillStyle = lg(ctx,0,0,0,H,[[0,'#121833'],[.45,'#1d2650'],[.7,'#28305a'],[1,'#30355f']]); ctx.fillRect(0,0,W,H);
   clouds(ctx,R,-60,0,W+120,1330,26,'175,186,232',.2);
-  const t = plain(ctx,txt.small,300,74,19,'#f1ece2',430);
-  if (t.w) { ctx.fillStyle = 'rgba(231,192,106,.75)'; const a = 300 - t.w/2 - 18, b = 300 + t.w/2 + 18;
-    if (a > 52) ctx.fillRect(40,66,a-40,1.5); if (b < 548) ctx.fillRect(b,66,560-b,1.5); }
+  dawnHeader(ctx,false);
   const top = 1333, hz = 1500;
   if (posterPanel(ctx,'dawn')) return;
   ctx.save(); ctx.beginPath(); ctx.rect(0,top,W,H-top); ctx.clip();
@@ -442,11 +453,11 @@ function drawArena(ctx,R){
 // slot = [x, y, width, height] on the 600 x 1800 grid
 const FRAMES = {
   dawn:   {name:'Navy sky',    seed:11, draw:drawDawn,   slots:[[0,132,600,355],[0,555,600,355],[0,978,600,355]],
-           panel:[0,1333,600,467], crop:{top:.525, bottom:.948}, band:false},
+           panel:[0,1333,600,467], crop:{top:.525, bottom:.948}, band:false, bg:[.275,0,.45,.8], header:true},
   meadow: {name:'Cream wreath', seed:23, draw:drawMeadow, slots:[[34,40,532,321],[34,391,532,321],[34,742,532,321]],
-           panel:[0,1078,600,634], crop:{top:.125, bottom:.9075}, band:true},
+           panel:[0,1063,600,649], crop:{top:.125, bottom:.9075}, band:true, bg:[0,.065,.1,.12]},
   arena:  {name:'Navy valley',  seed:37, draw:drawArena,  slots:[[34,40,532,381],[34,457,532,381],[34,874,532,381]],
-           panel:[0,1262,600,450], crop:{top:.30, bottom:.901}, band:true}
+           panel:[0,1255,600,457], crop:{top:.30, bottom:.901}, band:true, bg:[0,0,.178,.30]}
 };
 function renderBg(f,k){
   const c = document.createElement('canvas'); c.width = Math.round(W*k); c.height = Math.round(H*k);
@@ -476,7 +487,7 @@ function compose(cv,L,srcs){
   if (L.bg) ctx.drawImage(L.bg,0,0,cv.width,cv.height);
   L.slots.forEach((s,i) => { const [x,y,w,h] = s.map(v => v*k);
     if (!(srcs[i] && drawCover(ctx,srcs[i],x,y,w,h))) {
-      ctx.fillStyle = 'rgba(10,14,32,.55)'; ctx.fillRect(x,y,w,h);
+      ctx.fillStyle = 'rgba(10,14,32,.85)'; ctx.fillRect(x,y,w,h);
       ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = `700 ${Math.round(h*.3)}px ${TITLE}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(i+1, x+w/2, y+h/2);
     } });
   if (L.over) ctx.drawImage(L.over,0,0,cv.width,cv.height);
